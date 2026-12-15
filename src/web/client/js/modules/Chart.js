@@ -516,9 +516,9 @@ export class Chart {
       if (action === "triggersToggle") {
         this.visibleTriggers();
       }
-      if (action === "triggersGenerate" ) {
+      if (action === "triggersGenerate") {
         //save api
-        const { timeframe, size, triggersCount, triggersStep } =
+        const { size, triggersCount, triggersStep, trend } =
           this.app.state.get("algoSettings");
         try {
           const { symbol } = this.app.state.get();
@@ -532,6 +532,7 @@ export class Chart {
               triggersStep,
               size,
               triggersCount,
+              trend,
             });
           this.createBuyTriggers(data.triggersBuy);
           this.createSellTriggers(data.triggersSell);
@@ -608,7 +609,10 @@ export class Chart {
     });
   }
   visibleTriggers() {
-    Object.values({ ...this.triggersBuyLines, ...this.triggersSellLines }).forEach((item) => {
+    Object.values({
+      ...this.triggersBuyLines,
+      ...this.triggersSellLines,
+    }).forEach((item) => {
       item.applyOptions({
         lineVisible: this.flagTriggers,
         axisLabelVisible: this.flagTriggers,
@@ -623,8 +627,8 @@ export class Chart {
     });
     this.triggersBuyLines = {};
     for (const [name, triger] of Object.entries(triggers || {})) {
-      this.triggersBuyLines[`${name}Buy`] = this.candlestickSeries.createPriceLine(
-        {
+      this.triggersBuyLines[`${name}Buy`] =
+        this.candlestickSeries.createPriceLine({
           price: triger.price,
           color: "green",
           title: triger.size.toFixed(1) || 0,
@@ -632,8 +636,7 @@ export class Chart {
           lineStyle: triger.active ? 1 : 0,
           lineVisible: !this.flagTriggers,
           axisLabelVisible: !this.flagTriggers,
-        },
-      );
+        });
     }
   }
   createSellTriggers(triggers) {
@@ -1104,22 +1107,6 @@ export class Chart {
       this.app.state.get();
     const { balance } = algoSettings;
     const modal = this.app.get("modal");
-    const attemptsList = [
-      { value: -1, name: "🔴 Off" },
-      { value: 0, name: "🟢🔔 0 attempts" },
-      { value: 5, name: "🟢 5 attempts" },
-      { value: 10, name: "🟢 10 attempts" },
-      { value: 25, name: "🟢 25 attempts" },
-      { value: 50, name: "🟢 50 attempts" },
-      { value: 100, name: "🟢 100 attempts" },
-    ].map((el) => {
-      if (el.value === algoSettings.attemptsCount) {
-        el.selected = true;
-      } else {
-        el.selected = false;
-      }
-      return el;
-    });
     const timeframeList = [
       { value: "1h", name: "1h" },
       { value: "2h", name: "2h" },
@@ -1231,6 +1218,7 @@ export class Chart {
     const updateCalculations = () => {
       const pos = parseFloat(posInput.value);
       const sl = parseFloat(slInput.value);
+      if (attemptsSelect.value > 100) attemptsSelect.value = -1;
       const attemptsCount = parseFloat(attemptsSelect.value);
       let isValid = true;
       if (isNaN(pos) || pos <= 0) isValid = false;
@@ -1242,7 +1230,7 @@ export class Chart {
         attemptsDisplay.textContent = `Attempts: ${attempts},
           Loss1: $${risk.toFixed(2)},
           Loss${attemptsCount}: $${used.toFixed(2)}`;
-        modal.updateButton("submit", attempts < 100 && balance > 100);
+        modal.updateButton("submit", attempts < 10 && balance > 100);
       } else {
         attemptsDisplay.textContent = "—";
       }

@@ -18,22 +18,18 @@
           <tr>
             <th>Symbol</th>
             <th>Size</th>
-            <th>unrealisedPnl</th>
-            <th>Changes</th>
+            <th>Pnl</th>
           </tr>
         </thead>
         <tbody>
           {{#each positions}}
             <tr class="cursor-pointer{{#if (gt unrealisedPnl 0)}} table-success{{else}} table-danger{{/if}}" data-symbol="{{symbol}}" data-action="showTicker" data-side="{{side}}">
-              <td>{{#if (eq side 'Buy')}}Long{{else}}Short{{/if}}/{{symbol}}</td>
+              <td class="{{#if (eq side 'Buy')}}text-success{{else}}text-danger{{/if}}">{{#if (eq side 'Buy')}}▲{{else}}▼{{/if}}{{symbol}}</td>
               <td>
                 {{formatPrice positionValue}}$
               </td>
               <td class="{{#if (gt unrealisedPnl 0)}}text-success{{else}}text-danger{{/if}}">
-                {{formatPrice unrealisedPnl}}$
-              </td>
-              <td class="{{#if (gt unrealisedPnl 0)}}text-success{{else}}text-danger{{/if}}">
-                {{#if (gt unrealisedPnl 0)}}+{{else}}-{{/if}}{{changePercent markPrice avgPrice}}%
+                {{formatPrice unrealisedPnl}}$ ({{#if (gt unrealisedPnl 0)}}+{{else}}-{{/if}}{{changePercent markPrice avgPrice}}%)
               </td>
             </tr>
           {{else}}

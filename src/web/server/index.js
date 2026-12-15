@@ -115,30 +115,36 @@ app.post("/api/tickers", auth, async (req, res) => {
 app.post("/api/set-fixed-levels/:symbol", auth, async (req, res) => {
   try {
     const { symbol } = req.params;
-    const { support, resistance, triggersCount, triggersStep, size, side } =
+    const { support, resistance, triggersCount, triggersStep, size, trend } =
       req.body;
     await Ticker.update(symbol, {
       [`${req.bybitUser}SupportPrice`]: support,
       [`${req.bybitUser}ResistancePrice`]: resistance,
     });
-    const triggersBuy = await Ticker.setTriggers(
-      symbol,
-      support,
-      req.bybitUser,
-      triggersStep,
-      size,
-      triggersCount,
-      "Buy",
-    );
-    const triggersSell = await Ticker.setTriggers(
-      symbol,
-      resistance,
-      req.bybitUser,
-      triggersStep,
-      size,
-      triggersCount,
-      "Sell",
-    );
+    let triggersBuy = {};
+    let triggersSell = {};
+    if (trend === "flat" || trend === "up") {
+      triggersBuy = await Ticker.setTriggers(
+        symbol,
+        support,
+        req.bybitUser,
+        triggersStep,
+        size,
+        triggersCount,
+        "Buy",
+      );
+    }
+    if (trend === "flat" || trend === "down") {
+      triggersSell = await Ticker.setTriggers(
+        symbol,
+        resistance,
+        req.bybitUser,
+        triggersStep,
+        size,
+        triggersCount,
+        "Sell",
+      );
+    }
     return res.json({ triggersBuy, triggersSell });
   } catch (error) {
     return res.status(422).json({ message: error.message });
@@ -351,5 +357,5 @@ app.post("/api/delete/:symbol", auth, async (req, res) => {
 });
 //run app
 app.listen(process.env.PORT, () => {
-  console.log(`Anti-Degen bot v3.1.7 listening on port ${process.env.PORT}`);
+  console.log(`Anti-Degen bot v3.1.8 listening on port ${process.env.PORT}`);
 });

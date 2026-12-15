@@ -84,50 +84,64 @@ async function checkPositions(
           if (sPercent < -Math.abs(shortSl * 2)) {
             newPart = support;
             newPartPercent = Math.abs(sPercent);
+            //set part orders
+            const partOrders = orders.part.filter((o) => o.side === "Buy");
+            //if not exist
+            if (!partOrders[0]) {
+              await bybit.setPart50(
+                symbol,
+                size,
+                0,
+                newPartPercent,
+                priceScale,
+                orders,
+                positions,
+              );
+            }
+            if (
+              partOrders[0] &&
+              (Math.abs(newPart - partOrders[0].price) / partOrders[0].price) *
+                100 >=
+                0.06
+            ) {
+              await bybit.setPart50(
+                symbol,
+                size,
+                0,
+                newPartPercent,
+                priceScale,
+                orders,
+                positions,
+              );
+            }
           }
         }
-        const partOrders = orders.part.filter((o) => o.side === "Buy");
-        if (
-          !partOrders[0] ||
-          (Math.abs(newPart - partOrders[0].price) / partOrders[0].price) *
-            100 >=
-            0.06
-        ) {
-          await bybit.setPart50(
-            symbol,
-            size,
-            0,
-            newPartPercent,
-            priceScale,
-            orders,
-            positions,
-          );
-        }
       }
-      //breakeven trailing stop SL
-      if (shortBreakeven === 0 && shortTrailing > 0) {
+      //breakeven <3 fixed SL
+      if (
+        shortBreakeven < 3 &&
+        shortTrailing > 0 &&
+        pnlPersent < -shortBreakeven
+      ) {
         const newStopLoss = avgPrice * (1 - shortTrailing / 100);
-        if (
-          ((newStopLoss - stopLoss) / stopLoss) * 100 < -0.2 &&
-          newStopLoss * 0.97 > markPrice
-        ) {
+        if (((newStopLoss - stopLoss) / stopLoss) * 100 < -0.2) {
           await bybit.editStopLoss(
             symbol,
             side,
             newStopLoss.toFixed(priceScale),
           );
-          //const slPersent = ((newStopLoss - avgPrice) / avgPrice) * 100;
-          // await bot.sendMessage({
-          //   text:
-          //     `📝[${user}] html<code>${symbol.slice(0, -4)}</code>html\n` +
-          //     `Set Breakeven SL ${shortTrailing}% 🔴 Short Size: ${positionValue.toFixed(1)}$` +
-          //     `pnlPersent ${pnlPersent.toFixed(2)}%\n` +
-          //     `SL: ${slPersent.toFixed(2)}%\n` +
-          //     `#${symbol.slice(0, -4)}_${user}`,
-          // });
+          const slPersent = ((newStopLoss - avgPrice) / avgPrice) * 100;
+          await bot.sendMessage({
+            text:
+              `📝[${user}] html<code>${symbol.slice(0, -4)}</code>html\n` +
+              `Set Breakeven Fixed SL ${shortTrailing}% 🔴 Short Size: ${positionValue.toFixed(1)}$` +
+              `pnlPersent ${pnlPersent.toFixed(2)}%\n` +
+              `SL: ${slPersent.toFixed(2)}%\n` +
+              `#${symbol.slice(0, -4)}_${user}`,
+          });
         }
       }
-      if (shortBreakeven > 0 && pnlPersent < -shortBreakeven) {
+      if (shortBreakeven >= 3 && pnlPersent < -shortBreakeven) {
         const newStopLoss = markPrice * (1 + shortTrailing / 100);
         if (((newStopLoss - stopLoss) / stopLoss) * 100 < -0.2) {
           await bybit.editStopLoss(
@@ -135,15 +149,6 @@ async function checkPositions(
             side,
             newStopLoss.toFixed(priceScale),
           );
-          //const slPersent = ((newStopLoss - avgPrice) / avgPrice) * 100;
-          // await bot.sendMessage({
-          //   text:
-          //     `📝[${user}] html<code>${symbol.slice(0, -4)}</code>html\n` +
-          //     `Breakeven ${shortBreakeven}%, TrailingStop ${shortTrailing}% 🔴 Short Size: ${positionValue.toFixed(1)}$` +
-          //     `pnlPersent ${pnlPersent.toFixed(2)}%\n` +
-          //     `SL: ${slPersent.toFixed(2)}%\n` +
-          //     `#${symbol.slice(0, -4)}_${user}`,
-          // });
         }
       }
     }
@@ -178,50 +183,60 @@ async function checkPositions(
           if (sPercent > Math.abs(longSl * 2)) {
             newPart = resistance;
             newPartPercent = sPercent;
+            const partOrders = orders.part.filter((o) => o.side === "Sell");
+            //first set
+            if (!partOrders[0]) {
+              await bybit.setPart50(
+                symbol,
+                size,
+                newPartPercent,
+                0,
+                priceScale,
+                orders,
+                positions,
+              );
+            }
+            //edit part
+            if (
+              partOrders[0] &&
+              (Math.abs(newPart - partOrders[0].price) / partOrders[0].price) *
+                100 >
+                0.06
+            ) {
+              await bybit.setPart50(
+                symbol,
+                size,
+                newPartPercent,
+                0,
+                priceScale,
+                orders,
+                positions,
+              );
+            }
           }
         }
-        const partOrders = orders.part.filter((o) => o.side === "Sell");
-        if (
-          !partOrders[0] ||
-          (Math.abs(newPart - partOrders[0].price) / partOrders[0].price) *
-            100 >
-            0.06
-        ) {
-          await bybit.setPart50(
-            symbol,
-            size,
-            newPartPercent,
-            0,
-            priceScale,
-            orders,
-            positions,
-          );
-        }
       }
-      //breakeven SL
-      if (longBreakeven === 0 && longTrailing > 0) {
+      //breakeven < 3 set Fixed SL
+      if (longBreakeven < 3 && longTrailing > 0 && pnlPersent > longBreakeven) {
         const newStopLoss = avgPrice * (1 + longTrailing / 100);
-        if (
-          ((newStopLoss - stopLoss) / stopLoss) * 100 > 0.2 &&
-          newStopLoss * 1.03 < markPrice
-        ) {
+        if (((newStopLoss - stopLoss) / stopLoss) * 100 > 0.2) {
           await bybit.editStopLoss(
             symbol,
             side,
             newStopLoss.toFixed(priceScale),
           );
-          // const slPersent = ((newStopLoss - avgPrice) / avgPrice) * 100;
-          // await bot.sendMessage({
-          //   text:
-          //     `📝[${user}] html<code>${symbol.slice(0, -4)}</code>html\n` +
-          //     `Set Breakeven SL ${longTrailing}% 🟢 Long Size: ${positionValue.toFixed(1)}$\n` +
-          //     `pnlPersent ${pnlPersent.toFixed(2)}%\n` +
-          //     `SL: ${slPersent.toFixed(2)}%\n` +
-          //     `#${symbol.slice(0, -4)}_${user}`,
-          // });
+          const slPersent = ((newStopLoss - avgPrice) / avgPrice) * 100;
+          await bot.sendMessage({
+            text:
+              `📝[${user}] html<code>${symbol.slice(0, -4)}</code>html\n` +
+              `Set Breakeven Fixed SL ${longTrailing}% 🟢 Long Size: ${positionValue.toFixed(1)}$\n` +
+              `pnlPersent ${pnlPersent.toFixed(2)}%\n` +
+              `SL: ${slPersent.toFixed(2)}%\n` +
+              `#${symbol.slice(0, -4)}_${user}`,
+          });
         }
       }
-      if (longBreakeven > 0 && pnlPersent > longBreakeven) {
+      if (longBreakeven >= 3 && pnlPersent > longBreakeven) {
         const newStopLoss = markPrice * (1 - longTrailing / 100);
         if (((newStopLoss - stopLoss) / stopLoss) * 100 > 0.2) {
           await bybit.editStopLoss(
@@ -229,15 +244,6 @@ async function checkPositions(
             side,
             newStopLoss.toFixed(priceScale),
           );
-          //const slPersent = ((newStopLoss - avgPrice) / avgPrice) * 100;
-          // await bot.sendMessage({
-          //   text:
-          //     `📝[${user}] html<code>${symbol.slice(0, -4)}</code>html\n` +
-          //     `Breakeven ${longBreakeven}%, TrailingStop ${longTrailing}% 🟢 Long Size: ${positionValue.toFixed(1)}$\n` +
-          //     `pnlPersent ${pnlPersent.toFixed(2)}%\n` +
-          //     `SL: ${slPersent.toFixed(2)}%\n` +
-          //     `#${symbol.slice(0, -4)}_${user}`,
-          // });
         }
       }
     }

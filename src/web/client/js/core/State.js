@@ -5,7 +5,7 @@ export class State {
       user: null,
       token: null,
       symbol: "BTCUSDT",
-      timeframe: "4h",
+      timeframe: "1d",
       chartMode: "live",
       settings: { sound: true, locale: "en" },
       algoSettings: {
@@ -28,7 +28,7 @@ export class State {
           { symbol: "HYPEUSDT" },
           { symbol: "ZECUSDT" },
           { symbol: "DOGEUSDT" },
-          { symbol: "XMRUSDT" },
+          { symbol: "ENAUSDT" },
           { symbol: "LINKUSDT" },
           { symbol: "ADAUSDT" },
         ],

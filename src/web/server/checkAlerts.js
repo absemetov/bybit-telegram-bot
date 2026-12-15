@@ -115,7 +115,7 @@ export const checkTriggers = async () => {
                 level12h["resistance"] ||
                 level1d["resistance"];
             }
-            // 1w fixed levels deprecated Degen!
+            // 1w fixed levels deprecated
             if (timeframe === "degen") {
               support = supportPrice;
               resistance = resistancePrice;
