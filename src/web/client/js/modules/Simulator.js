@@ -420,7 +420,7 @@ export class Simulator {
     const { candlesCount, touchesCount, candlePart } = this.getDefaultConfig();
     this.app
       .get("chart")
-      .updateIndicators(candles, candlesCount, touchesCount, candlePart);
+      .updateIndicators(candles, candlesCount, touchesCount, candlePart, "sim");
   }
   startSimulator() {
     if (this.isRunning) this.stop();
@@ -449,7 +449,6 @@ export class Simulator {
       loss: 0,
       prof: 0,
     };
-    //this.saveField("result", null);
     this.updateLevels(this.app.get("chart").candles);
   }
   //render panel
@@ -665,27 +664,6 @@ export class Simulator {
       this.app.get("chart").candlestickSeries.removePriceLine(item);
     });
     this.longTriggers = {};
-    // this.longTriggers["enter1"] = this.app
-    //   .get("chart")
-    //   .candlestickSeries.createPriceLine({
-    //     price: support * (1 - triggersStep / 100),
-    //     color: "black",
-    //     lineWidth: 2,
-    //     lineStyle: 1,
-    //     lineVisible: true,
-    //     axisLabelVisible: false,
-    //   });
-    // this.longTriggers["enter2"] = this.app
-    //   .get("chart")
-    //   .candlestickSeries.createPriceLine({
-    //     price: support,
-    //     color: "black",
-    //     lineWidth: 2,
-    //     lineStyle: 1,
-    //     lineVisible: true,
-    //     axisLabelVisible: false,
-    //   });
-    // let index = 1;
     for (let i = 0; i < triggersCount; i++) {
       this.longTriggers[`enter${i}`] = this.app
         .get("chart")
@@ -779,27 +757,6 @@ export class Simulator {
       this.app.get("chart").candlestickSeries.removePriceLine(item);
     });
     this.shortTriggers = {};
-    // this.shortTriggers["enter1"] = this.app
-    //   .get("chart")
-    //   .candlestickSeries.createPriceLine({
-    //     price: resistance * (1 + triggersStep / 100),
-    //     color: "black",
-    //     lineWidth: 2,
-    //     lineStyle: 1,
-    //     lineVisible: true,
-    //     axisLabelVisible: false,
-    //   });
-    // this.shortTriggers["enter2"] = this.app
-    //   .get("chart")
-    //   .candlestickSeries.createPriceLine({
-    //     price: resistance,
-    //     color: "black",
-    //     lineWidth: 2,
-    //     lineStyle: 1,
-    //     lineVisible: true,
-    //     axisLabelVisible: false,
-    //   });
-    // let index = 1;
     for (let i = 0; i < triggersCount; i++) {
       this.shortTriggers[`enter${i}`] = this.app
         .get("chart")
@@ -922,12 +879,11 @@ export class Simulator {
     //calc pnl
     this.longPosition.markPrice = candle.low;
     this.shortPosition.markPrice = candle.high;
-    //LONG
+    //LONG open position
     for (const line of Object.values(this.longTriggers)) {
       const price = line.options().price;
       const color = line.options().color;
       const visible = line.options().lineVisible;
-      //open position
       if (
         visible &&
         price <= candle.high &&
@@ -961,6 +917,7 @@ export class Simulator {
         this.setLongParams(this.longPosition.entryPrice);
       }
     }
+    //check position
     for (const [name, line] of Object.entries(
       this.app.get("chart").longLines,
     )) {
@@ -978,15 +935,6 @@ export class Simulator {
             price: resistance,
           });
       }
-      //autoTp Tp
-      // if (name === "tp" && this.longPosition.size > 0 && colorR && autoTp) {
-      //   const { entryPrice } = this.longPosition;
-      //   const sPercent = ((resistance - entryPrice) / entryPrice) * 100;
-      //   if (sPercent > Math.abs(sl * 2))
-      //     line.applyOptions({
-      //       price: resistance,
-      //     });
-      // }
       const price = line.options().price;
       const color = line.options().color;
       const visible = line.options().lineVisible;
@@ -1004,16 +952,10 @@ export class Simulator {
         }
       }
       //check position
-      if (
-        visible &&
-        this.longPosition.size > 0 &&
-        color === "black" &&
-        price <= candle.high &&
-        price >= candle.low
-      ) {
+      if (visible && this.longPosition.size > 0 && color === "black") {
         const { entryPrice, createdTime } = this.longPosition;
         //sl
-        if (name === "sl") {
+        if (name === "sl" && price >= candle.low) {
           if (this.getDefaultConfig().sound) this.app.get("sound").play("sl");
           const sl = ((price - entryPrice) / entryPrice) * 100;
           const stopLoss = sl - this.fees;
@@ -1038,9 +980,9 @@ export class Simulator {
           this.longPosition = {
             size: 0,
           };
-          this.setTriggers("Long");
+          this.setTriggers("Long", true);
         }
-        if (name === "part" && candleUp) {
+        if (name === "part" && candleUp && price <= candle.high) {
           if (this.getDefaultConfig().sound) this.app.get("sound").play("tp");
           const part = ((price - entryPrice) / entryPrice) * 100;
           const partF = part - this.fees;
@@ -1064,7 +1006,7 @@ export class Simulator {
           this.trades.push(trade);
           this.calcStats(trade);
         }
-        if (name === "tp" && candleUp) {
+        if (name === "tp" && candleUp && price <= candle.high) {
           //close position
           if (this.getDefaultConfig().sound) this.app.get("sound").play("tp");
           const tp = ((price - entryPrice) / entryPrice) * 100;
@@ -1092,8 +1034,8 @@ export class Simulator {
         }
       }
     }
-    //check Short
-    for (const line of Object.values(this.shortTriggers)) {
+    //if SL create new LONG open position
+    for (const line of Object.values(this.longTriggers)) {
       const price = line.options().price;
       const color = line.options().color;
       const visible = line.options().lineVisible;
@@ -1104,6 +1046,43 @@ export class Simulator {
         color === "black"
       ) {
         //position opened
+        if (this.getDefaultConfig().sound) this.app.get("sound").play("open");
+        const { size } = this.getDefaultConfig();
+        if (this.longPosition.size === 0) {
+          line.applyOptions({
+            color: "green",
+          });
+          this.longPosition.size = this.longTriggersSize;
+          this.longPosition.entryPrice = price;
+          this.longPosition.createdTime = candle.time * 1000;
+        } else {
+          const remaining = size - this.longPosition.size;
+          if (remaining) {
+            line.applyOptions({
+              color: "green",
+            });
+            const qtyPosition =
+              this.longPosition.size / this.longPosition.entryPrice;
+            const qtyTrigger = this.longTriggersSize / price;
+            this.longPosition.size += this.longTriggersSize;
+            this.longPosition.entryPrice =
+              this.longPosition.size / (qtyPosition + qtyTrigger);
+          }
+        }
+        this.setLongParams(this.longPosition.entryPrice);
+      }
+    }
+    //Short position opened
+    for (const line of Object.values(this.shortTriggers)) {
+      const price = line.options().price;
+      const color = line.options().color;
+      const visible = line.options().lineVisible;
+      if (
+        visible &&
+        price <= candle.high &&
+        price >= candle.low &&
+        color === "black"
+      ) {
         if (this.getDefaultConfig().sound) this.app.get("sound").play("open");
         const { size } = this.getDefaultConfig();
         if (this.shortPosition.size === 0) {
@@ -1130,6 +1109,7 @@ export class Simulator {
         this.setShortParams(this.shortPosition.entryPrice);
       }
     }
+    //check position Short
     for (const [name, line] of Object.entries(
       this.app.get("chart").shortLines,
     )) {
@@ -1147,15 +1127,6 @@ export class Simulator {
             price: support,
           });
       }
-      //autoTp
-      // if (name === "tp" && this.shortPosition.size > 0 && colorS && autoTp) {
-      //   const { entryPrice } = this.shortPosition;
-      //   const sPercent = ((support - entryPrice) / entryPrice) * 100;
-      //   if (sPercent < -Math.abs(sl * 2))
-      //     line.applyOptions({
-      //       price: support,
-      //     });
-      // }
       const price = line.options().price;
       const color = line.options().color;
       const visible = line.options().lineVisible;
@@ -1173,15 +1144,9 @@ export class Simulator {
         }
       }
       //check positions
-      if (
-        visible &&
-        this.shortPosition.size > 0 &&
-        color === "black" &&
-        price <= candle.high &&
-        price >= candle.low
-      ) {
+      if (visible && this.shortPosition.size > 0 && color === "black") {
         const { entryPrice, createdTime } = this.shortPosition;
-        if (name === "sl") {
+        if (name === "sl" && price <= candle.high) {
           //close position
           if (this.getDefaultConfig().sound) this.app.get("sound").play("sl");
           const sl = ((price - entryPrice) / entryPrice) * 100 * -1;
@@ -1207,9 +1172,10 @@ export class Simulator {
           this.shortPosition = {
             size: 0,
           };
-          this.setTriggers("Short");
+          //first update levels
+          this.setTriggers("Short", true);
         }
-        if (name === "part" && !candleUp) {
+        if (name === "part" && !candleUp && price <= candle.low) {
           if (this.getDefaultConfig().sound) this.app.get("sound").play("tp");
           const part = ((price - entryPrice) / entryPrice) * 100 * -1;
           const partF = part - this.fees;
@@ -1232,7 +1198,7 @@ export class Simulator {
           this.trades.push(trade);
           this.calcStats(trade);
         }
-        if (name === "tp" && !candleUp) {
+        if (name === "tp" && !candleUp && price <= candle.low) {
           //close position
           if (this.getDefaultConfig().sound) this.app.get("sound").play("tp");
           const tp = ((price - entryPrice) / entryPrice) * 100 * -1;
@@ -1258,6 +1224,43 @@ export class Simulator {
             size: 0,
           };
         }
+      }
+    }
+    //Short position opened again if SL triggered
+    for (const line of Object.values(this.shortTriggers)) {
+      const price = line.options().price;
+      const color = line.options().color;
+      const visible = line.options().lineVisible;
+      if (
+        visible &&
+        price <= candle.high &&
+        price >= candle.low &&
+        color === "black"
+      ) {
+        if (this.getDefaultConfig().sound) this.app.get("sound").play("open");
+        const { size } = this.getDefaultConfig();
+        if (this.shortPosition.size === 0) {
+          line.applyOptions({
+            color: "green",
+          });
+          this.shortPosition.size = this.shortTriggersSize;
+          this.shortPosition.entryPrice = price;
+          this.shortPosition.createdTime = candle.time * 1000;
+        } else {
+          const remaining = size - this.shortPosition.size;
+          if (remaining) {
+            line.applyOptions({
+              color: "green",
+            });
+            const qtyPosition =
+              this.shortPosition.size / this.shortPosition.entryPrice;
+            const qtyTrigger = this.shortTriggersSize / price;
+            this.shortPosition.size += this.shortTriggersSize;
+            this.shortPosition.entryPrice =
+              this.shortPosition.size / (qtyPosition + qtyTrigger);
+          }
+        }
+        this.setShortParams(this.shortPosition.entryPrice);
       }
     }
     this.updateSimilatorPanel();
@@ -1481,13 +1484,11 @@ export class Simulator {
     const { autoTp, autoPart, breakeven, trailing, size, sl } = testConfig;
     this.longPosition.markPrice = candle.low;
     this.shortPosition.markPrice = candle.high;
-    //LONG
+    //LONG open position
     for (const [name, line] of Object.entries(this.longSilentTriggers)) {
-      //open position
       const price = line.price;
       const color = line.color;
       if (price <= candle.high && price >= candle.low && color === "black") {
-        //position opened
         if (this.longPosition.size === 0) {
           this.longSilentTriggers[name].color = "green";
           this.longPosition.size = this.longTriggersSize;
@@ -1508,6 +1509,7 @@ export class Simulator {
         this.setLongParamsSilent(this.longPosition.entryPrice, testConfig);
       }
     }
+    //check position
     for (const [name, line] of Object.entries(this.longPosition)) {
       if (!["sl", "tp", "part"].includes(name)) continue;
       //autoTp Part
@@ -1520,7 +1522,8 @@ export class Simulator {
       ) {
         const { entryPrice } = this.longPosition;
         const sPercent = ((resistance - entryPrice) / entryPrice) * 100;
-        if (sPercent > Math.abs(sl * 2)) this.longPosition[name].price = resistance;
+        if (sPercent > Math.abs(sl * 2))
+          this.longPosition[name].price = resistance;
       }
       //autoTp Tp
       if (name === "tp" && this.longPosition.size > 0 && resistance && autoTp) {
@@ -1542,15 +1545,10 @@ export class Simulator {
         }
       }
       //check position
-      if (
-        this.longPosition.size > 0 &&
-        color === "black" &&
-        price <= candle.high &&
-        price >= candle.low
-      ) {
+      if (this.longPosition.size > 0 && color === "black") {
         const { entryPrice, createdTime } = this.longPosition;
         //sl
-        if (name === "sl") {
+        if (name === "sl" && price >= candle.low) {
           const sl = ((price - entryPrice) / entryPrice) * 100;
           const stopLoss = sl - this.fees;
           const loss = (this.longPosition.size * stopLoss) / 100;
@@ -1572,8 +1570,10 @@ export class Simulator {
           this.longPosition = {
             size: 0,
           };
+          //create new triggers
+          this.setLongTriggerSilent(support, testConfig);
         }
-        if (name === "part" && candleUp) {
+        if (name === "part" && candleUp && price <= candle.high) {
           const part = ((price - entryPrice) / entryPrice) * 100;
           const partF = part - this.fees;
           this.longPosition.size = this.longPosition.size / 2;
@@ -1594,7 +1594,7 @@ export class Simulator {
           this.trades.push(trade);
           this.calcStats(trade);
         }
-        if (name === "tp" && candleUp) {
+        if (name === "tp" && candleUp && price <= candle.high) {
           //close position
           const tp = ((price - entryPrice) / entryPrice) * 100;
           const tpF = tp - this.fees;
@@ -1616,16 +1616,39 @@ export class Simulator {
           this.longPosition = {
             size: 0,
           };
-          //this.longSilentTriggers = {};
         }
       }
     }
-    //check Short
+    //LONG open position
+    for (const [name, line] of Object.entries(this.longSilentTriggers)) {
+      const price = line.price;
+      const color = line.color;
+      if (price <= candle.high && price >= candle.low && color === "black") {
+        if (this.longPosition.size === 0) {
+          this.longSilentTriggers[name].color = "green";
+          this.longPosition.size = this.longTriggersSize;
+          this.longPosition.entryPrice = price;
+          this.longPosition.createdTime = candle.time * 1000;
+        } else {
+          const remaining = size - this.longPosition.size;
+          if (remaining) {
+            this.longSilentTriggers[name].color = "green";
+            const qtyPosition =
+              this.longPosition.size / this.longPosition.entryPrice;
+            const qtyTrigger = this.longTriggersSize / price;
+            this.longPosition.size += this.longTriggersSize;
+            this.longPosition.entryPrice =
+              this.longPosition.size / (qtyPosition + qtyTrigger);
+          }
+        }
+        this.setLongParamsSilent(this.longPosition.entryPrice, testConfig);
+      }
+    }
+    //Short open position
     for (const [name, line] of Object.entries(this.shortSilentTriggers)) {
       const price = line.price;
       const color = line.color;
       if (price <= candle.high && price >= candle.low && color === "black") {
-        //position opened
         if (this.shortPosition.size === 0) {
           this.shortSilentTriggers[name].color = "green";
           this.shortPosition.size = this.shortTriggersSize;
@@ -1646,6 +1669,7 @@ export class Simulator {
         this.setShortParamsSilent(this.shortPosition.entryPrice, testConfig);
       }
     }
+    //check position Short
     for (const [name, line] of Object.entries(this.shortPosition)) {
       //autoTp Short
       if (!["sl", "tp", "part"].includes(name)) continue;
@@ -1658,7 +1682,8 @@ export class Simulator {
       ) {
         const { entryPrice } = this.shortPosition;
         const sPercent = ((support - entryPrice) / entryPrice) * 100;
-        if (sPercent < -Math.abs(sl * 2)) this.shortPosition[name].price = support;
+        if (sPercent < -Math.abs(sl * 2))
+          this.shortPosition[name].price = support;
       }
       //autoTp
       if (name === "tp" && this.shortPosition.size > 0 && support && autoTp) {
@@ -1680,14 +1705,9 @@ export class Simulator {
         }
       }
       //check position
-      if (
-        this.shortPosition.size > 0 &&
-        color === "black" &&
-        price <= candle.high &&
-        price >= candle.low
-      ) {
+      if (this.shortPosition.size > 0 && color === "black") {
         const { entryPrice, createdTime } = this.shortPosition;
-        if (name === "sl") {
+        if (name === "sl" && price <= candle.high) {
           //close position
           const sl = ((price - entryPrice) / entryPrice) * 100 * -1;
           const stopLoss = sl - this.fees;
@@ -1710,8 +1730,9 @@ export class Simulator {
           this.shortPosition = {
             size: 0,
           };
+          this.setShortTriggerSilent(resistance, testConfig);
         }
-        if (name === "part" && !candleUp) {
+        if (name === "part" && !candleUp && price >= candle.low) {
           const part = ((price - entryPrice) / entryPrice) * 100 * -1;
           const partF = part - this.fees;
           this.shortPosition.size = this.shortPosition.size / 2;
@@ -1731,7 +1752,7 @@ export class Simulator {
           this.trades.push(trade);
           this.calcStats(trade);
         }
-        if (name === "tp" && !candleUp) {
+        if (name === "tp" && !candleUp && price >= candle.low) {
           //close position
           const tp = ((price - entryPrice) / entryPrice) * 100 * -1;
           const tpF = tp - this.fees;
@@ -1755,6 +1776,31 @@ export class Simulator {
           };
           //this.shortSilentTriggers = {};
         }
+      }
+    }
+    //Short open position
+    for (const [name, line] of Object.entries(this.shortSilentTriggers)) {
+      const price = line.price;
+      const color = line.color;
+      if (price <= candle.high && price >= candle.low && color === "black") {
+        if (this.shortPosition.size === 0) {
+          this.shortSilentTriggers[name].color = "green";
+          this.shortPosition.size = this.shortTriggersSize;
+          this.shortPosition.entryPrice = price;
+          this.shortPosition.createdTime = candle.time * 1000;
+        } else {
+          const remaining = size - this.shortPosition.size;
+          if (remaining) {
+            this.shortSilentTriggers[name].color = "green";
+            const qtyPosition =
+              this.shortPosition.size / this.shortPosition.entryPrice;
+            const qtyTrigger = this.shortTriggersSize / price;
+            this.shortPosition.size += this.shortTriggersSize;
+            this.shortPosition.entryPrice =
+              this.shortPosition.size / (qtyPosition + qtyTrigger);
+          }
+        }
+        this.setShortParamsSilent(this.shortPosition.entryPrice, testConfig);
       }
     }
   }
@@ -1805,9 +1851,14 @@ export class Simulator {
     ) {
       const candle = this.app.get("chart").candles[candleIndex];
       const candles = this.app.get("chart").candles.slice(0, candleIndex + 1);
-      let { support, resistance } = this.app
+      const { support, resistance } = this.app
         .get("indicators")
-        .findLevels(candles.slice(-candlesCount), touchesCount, candlePart, "sim");
+        .findLevels(
+          candles.slice(-candlesCount),
+          touchesCount,
+          candlePart,
+          "sim",
+        );
       //control balance
       if (this.getDefaultConfig().balance < 0) {
         alert(
@@ -1819,7 +1870,6 @@ export class Simulator {
       if (autoLong && support === 0) {
         this.longSilentTriggers = {};
       }
-      //open Short
       if (autoShort && resistance === 0) {
         this.shortSilentTriggers = {};
       }

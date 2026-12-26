@@ -280,12 +280,13 @@ class UserAPI {
     shortPart,
     shortSl,
     priceScale,
+    side = "all",
   ) {
     //set default SL for break
     const positions = await this.getTickerPositions(symbol);
     const longPosition = positions.find((p) => p.side === "Buy");
     const shortPosition = positions.find((p) => p.side === "Sell");
-    if (longPosition) {
+    if (longPosition && ["all", "Buy"].includes(side)) {
       const { stopLoss, avgPrice, takeProfit } = longPosition;
       const newStopLoss = avgPrice * (1 + longSl / 100);
       if (
@@ -306,7 +307,7 @@ class UserAPI {
         );
       }
     }
-    if (shortPosition) {
+    if (shortPosition && ["all", "Sell"].includes(side)) {
       const { stopLoss, avgPrice, takeProfit } = shortPosition;
       const newStopLoss = avgPrice * (1 - shortSl / 100);
       if (
@@ -736,10 +737,11 @@ const restMain = new RestClientV5({
   secret: process.env.BYBIT_API_SECRET,
 });
 const restSub = new RestClientV5({
-  key: process.env.BYBIT_SUB_API_KEY,
-  secret: process.env.BYBIT_SUB_API_SECRET,
+  key: process.env.BYBIT_DEMO_API_KEY,
+  secret: process.env.BYBIT_DEMO_API_SECRET,
+  demoTrading: true,
 });
 export const bybitUsers = {
   main: new UserAPI(restMain),
-  sub: new UserAPI(restSub),
+  demo: new UserAPI(restSub),
 };

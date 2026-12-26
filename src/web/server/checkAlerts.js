@@ -6,7 +6,7 @@ import bot from "./telegram.js";
 //new algotrading and triggers
 export const checkTriggers = async () => {
   try {
-    for (const user of ["main", "sub"]) {
+    for (const user of ["main", "demo"]) {
       let direction = null;
       let lastVisible = null;
       do {

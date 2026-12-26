@@ -65,7 +65,7 @@ export class Header {
         if (action === "showSettings") this.showSettingsModal();
         if (action === "toggleBybitUser") {
           const current = localStorage.getItem("bybitUser") || "main";
-          const next = current === "main" ? "sub" : "main";
+          const next = current === "main" ? "demo" : "main";
           this.app.state.set("bybitUser", next);
           localStorage.setItem("bybitUser", next);
           const ui = this.app.get("ui");

@@ -734,12 +734,18 @@ export class Chart {
       }
     }
   }
-  updateIndicators(candles, candlesCount, touchesCount, candlePart) {
+  updateIndicators(
+    candles,
+    candlesCount,
+    touchesCount,
+    candlePart,
+    type = "live",
+  ) {
     if (candles.length === 0) return;
     const candlesSlice = candles.slice(-candlesCount);
     const { support, resistance, min, max } = this.app
       .get("indicators")
-      .findLevels(candlesSlice, touchesCount, candlePart);
+      .findLevels(candlesSlice, touchesCount, candlePart, type);
     const sPrice = support || min;
     const rPrice = resistance || max;
     this.levelsLines["support"].applyOptions({
@@ -1157,6 +1163,14 @@ export class Chart {
             const isValid = form.checkValidity();
             if (isValid) {
               const data = new FormData(form);
+              if (
+                this.attempts < 50 &&
+                balance > 10 &&
+                data.get("attemptsCount") >= 0
+              ) {
+                alert("Degen detected! attempts < 50");
+                return;
+              }
               const newSettings = {
                 size: parseFloat(data.get("size")),
                 attemptsCount: parseFloat(data.get("attemptsCount")),
@@ -1214,23 +1228,26 @@ export class Chart {
     const slInput = form.querySelector('[name="longSl"]');
     const attemptsDisplay = document.getElementById("calculatedAttempts");
     const attemptsSelect = form.querySelector('[name="attemptsCount"]');
-
     const updateCalculations = () => {
       const pos = parseFloat(posInput.value);
       const sl = parseFloat(slInput.value);
-      if (attemptsSelect.value > 100) attemptsSelect.value = -1;
       const attemptsCount = parseFloat(attemptsSelect.value);
+      if (attemptsCount > 100) attemptsSelect.value = -1;
       let isValid = true;
       if (isNaN(pos) || pos <= 0) isValid = false;
       if (isNaN(sl) || sl < -3 || sl > 0) isValid = false;
       if (isValid) {
         const risk = pos * ((Math.abs(sl) + 0.2) / 100);
         const attempts = Math.max(1, Math.floor(balance / risk));
+        this.attempts = attempts;
         const used = risk * attemptsCount;
         attemptsDisplay.textContent = `Attempts: ${attempts},
           Loss1: $${risk.toFixed(2)},
           Loss${attemptsCount}: $${used.toFixed(2)}`;
-        modal.updateButton("submit", attempts < 10 && balance > 100);
+        modal.updateButton(
+          "submit",
+          attempts < 50 && balance > 10 && attemptsCount >= 0,
+        );
       } else {
         attemptsDisplay.textContent = "—";
       }

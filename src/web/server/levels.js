@@ -367,7 +367,11 @@ export const algoTrading = async (
         );
       //disable trigger
       await Ticker.update(symbol, {
-        [`${user}TriggersBuy.${triggerId}.active`]: false,
+        [`${user}TriggersBuy.${triggerId}`]: {
+          active: false,
+          price: triggerPrice,
+          size: triggerSize,
+        },
       });
       // await bot.sendMessage({
       //   text:
@@ -395,7 +399,11 @@ export const algoTrading = async (
         );
       //disable trigger
       await Ticker.update(symbol, {
-        [`${user}TriggersSell.${triggerId}.active`]: false,
+        [`${user}TriggersSell.${triggerId}.active`]: {
+          active: false,
+          price: triggerPrice,
+          size: triggerSize,
+        },
       });
       // await bot.sendMessage({
       //   text:
@@ -446,6 +454,7 @@ export const algoTrading = async (
           shortPart,
           shortSl,
           priceScale,
+          side,
         );
         //nafs silent!
         await bot.sendMessage({
@@ -477,6 +486,7 @@ export const algoTrading = async (
               shortPart,
               shortSl,
               priceScale,
+              side,
             );
           }
           //nafs silent!

@@ -357,5 +357,5 @@ app.post("/api/delete/:symbol", auth, async (req, res) => {
 });
 //run app
 app.listen(process.env.PORT, () => {
-  console.log(`Anti-Degen bot v3.1.8 listening on port ${process.env.PORT}`);
+  console.log(`Anti-Degen bot v3.1.9 listening on port ${process.env.PORT}`);
 });
