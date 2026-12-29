@@ -35,10 +35,15 @@ async function checkPositions(
     const pnlPersent = ((markPrice - avgPrice) / avgPrice) * 100;
     //check position size max and FOMO!!!
     if (positionValue >= MAX_POSITION_USDT * 1.2) {
+      await bybit.closePosition(
+        symbol,
+        side,
+        positionValue / avgPrice - MAX_POSITION_USDT / avgPrice,
+      );
       await bot.sendMessage({
         text:
           `☢️[${user}] html<code>${symbol.slice(0, -4)}</code>html\n` +
-          `FOMO!!! Close position!!! Emotions!!! Worning positions size increase ${MAX_POSITION_USDT.toFixed(2)}$  ${positionValue}$\n` +
+          `FOMO!!! Emotions!!! Worning positions size increase ${MAX_POSITION_USDT.toFixed(2)}$  ${positionValue}$\n` +
           `#${symbol.slice(0, -4)} #FOMO`,
       });
     }
@@ -356,7 +361,7 @@ export const algoTrading = async (
       const triggerId = triggerBuy[0];
       const triggerPrice = triggerBuy[1].price;
       const triggerSize = triggerBuy[1].size;
-      if (triggerSize > 10 && triggerPrice)
+      if (triggerSize > 10 && triggerPrice) {
         await bybit.createStopLimitOrder(
           symbol,
           "Buy",
@@ -365,14 +370,15 @@ export const algoTrading = async (
           triggerPrice * (1 + longTp / 100),
           triggerPrice * (1 - Math.abs(longSl) / 100),
         );
-      //disable trigger
-      await Ticker.update(symbol, {
-        [`${user}TriggersBuy.${triggerId}`]: {
-          active: false,
-          price: triggerPrice,
-          size: triggerSize,
-        },
-      });
+        //disable trigger
+        await Ticker.update(symbol, {
+          [`${user}TriggersBuy.${triggerId}`]: {
+            active: false,
+            price: triggerPrice,
+            size: triggerSize,
+          },
+        });
+      }
       // await bot.sendMessage({
       //   text:
       //     `💰[${user}] html<code>${symbol.slice(0, -4)}</code>html\n` +
@@ -388,7 +394,7 @@ export const algoTrading = async (
       const triggerId = triggerSell[0];
       const triggerPrice = triggerSell[1].price;
       const triggerSize = triggerSell[1].size;
-      if (triggerSize > 10 && triggerPrice)
+      if (triggerSize > 10 && triggerPrice) {
         await bybit.createStopLimitOrder(
           symbol,
           "Sell",
@@ -397,14 +403,15 @@ export const algoTrading = async (
           triggerPrice * (1 - shortTp / 100),
           triggerPrice * (1 + Math.abs(shortSl) / 100),
         );
-      //disable trigger
-      await Ticker.update(symbol, {
-        [`${user}TriggersSell.${triggerId}.active`]: {
-          active: false,
-          price: triggerPrice,
-          size: triggerSize,
-        },
-      });
+        //disable trigger
+        await Ticker.update(symbol, {
+          [`${user}TriggersSell.${triggerId}`]: {
+            active: false,
+            price: triggerPrice,
+            size: triggerSize,
+          },
+        });
+      }
       // await bot.sendMessage({
       //   text:
       //     `💰[${user}] html<code>${symbol.slice(0, -4)}</code>html\n` +

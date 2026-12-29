@@ -345,12 +345,32 @@ class UserAPI {
   }
   //close position
   async closePosition(symbol, side, qty) {
+    const { result } = await this.bybitClient.getInstrumentsInfo({
+      category: "linear",
+      symbol,
+    });
+    if (!result?.list?.length) {
+      throw new Error(`Ticker ${symbol} not found`);
+    }
+    const instrument = result.list[0];
+    const {
+      lotSizeFilter: { minOrderQty, maxOrderQty, qtyStep },
+    } = instrument;
+    let adjustedQty = Math.floor(qty / qtyStep) * qtyStep;
+    if (adjustedQty < minOrderQty) {
+      adjustedQty = +minOrderQty;
+    }
+    if (adjustedQty > maxOrderQty) {
+      throw new Error(`Max: ${maxOrderQty} contracts (${maxOrderQty})`);
+    }
+    const qtyDecimals = (qtyStep + "").split(".")[1]?.length || 0;
+    const formattedQty = adjustedQty.toFixed(qtyDecimals);
     const response = await this.bybitClient.submitOrder({
       category: "linear",
       symbol,
       side: side === "Buy" ? "Sell" : "Buy",
       orderType: "Market",
-      qty,
+      qty: formattedQty,
       positionIdx: side === "Sell" ? 2 : 1,
       reduceOnly: true,
     });
@@ -476,7 +496,7 @@ class UserAPI {
     try {
       const { result } = await this.bybitClient.getInstrumentsInfo({
         category: "linear",
-        symbol: symbol,
+        symbol,
       });
       if (!result?.list?.length) {
         throw new Error(`Ticker ${symbol} not found`);
@@ -736,12 +756,12 @@ const restMain = new RestClientV5({
   key: process.env.BYBIT_API_KEY,
   secret: process.env.BYBIT_API_SECRET,
 });
-const restSub = new RestClientV5({
+const restDemo = new RestClientV5({
   key: process.env.BYBIT_DEMO_API_KEY,
   secret: process.env.BYBIT_DEMO_API_SECRET,
   demoTrading: true,
 });
 export const bybitUsers = {
   main: new UserAPI(restMain),
-  demo: new UserAPI(restSub),
+  demo: new UserAPI(restDemo),
 };
